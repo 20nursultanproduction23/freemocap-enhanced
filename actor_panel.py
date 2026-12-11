@@ -24,7 +24,7 @@ PYTHON = sys.executable
 
 T = {
     "ru": {
-        "title": "Обработка актёров",
+        "title": "Обработка актёров", "help": "Как пользоваться",
         "hint": "Из записи нескольких камер получаем отдельный скелет на каждого актёра — для Blender и Unity.",
         "folder": "Папка записи", "pick": "Выбрать…", "nofolder": "Выберите папку записи FreeMoCap",
         "actors": "Сколько актёров в кадре", "quality": "Точность",
@@ -69,7 +69,7 @@ T = {
         "audio": "Звук: {src}, {m}, сдвиг {o:+.2f} с", "swaps": "Ваши перестановки: {s}",
     },
     "en": {
-        "title": "Actor processing",
+        "title": "Actor processing", "help": "How to use",
         "hint": "Turns a multi-camera recording into a separate skeleton per actor — for Blender and Unity.",
         "folder": "Recording folder", "pick": "Browse…", "nofolder": "Choose a FreeMoCap recording folder",
         "actors": "Actors in the shot", "quality": "Accuracy",
@@ -190,6 +190,10 @@ class ActorPanel(QWidget):
         self._build()
         self._check_folder()
 
+    def _help(self):
+        import mocap_help
+        mocap_help.show_help(self, self.lang)
+
     # ----------------------------------------------------------------- вид
     def _card(self):
         f = QFrame()
@@ -223,7 +227,13 @@ class ActorPanel(QWidget):
         hint = QLabel(t["hint"])
         hint.setObjectName("Hint")
         hint.setWordWrap(True)
-        root.addWidget(title)
+        head = QHBoxLayout()
+        head.addWidget(title)
+        head.addStretch()
+        help_btn = QPushButton(t["help"])
+        help_btn.clicked.connect(self._help)
+        head.addWidget(help_btn)
+        root.addLayout(head)
         root.addWidget(hint)
 
         # что обрабатываем
@@ -717,6 +727,10 @@ class ActorPanel(QWidget):
         rec = os.path.dirname(os.path.dirname(self.report_path)) if self.report_path else ""
         if not rec or self.bproc is not None:
             return
+        import blender_path
+        blender = blender_path.find() or blender_path.ask(self, self.lang)
+        if not blender:
+            return
         self.blender_btn.setEnabled(False)
         self.unity_btn.setEnabled(False)
         self.run_btn.setEnabled(False)
@@ -732,7 +746,7 @@ class ActorPanel(QWidget):
         self.bproc.readyReadStandardOutput.connect(self._read_blender)
         self.bproc.finished.connect(self._blender_done)
         self.bproc.setWorkingDirectory(HERE)
-        self.bproc.start(PYTHON, ["-u", os.path.join(HERE, "blender_multi_actor.py"), rec]
+        self.bproc.start(PYTHON, ["-u", os.path.join(HERE, "blender_multi_actor.py"), rec, "--blender", blender]
                          + (["--unity-only"] if unity_only else []))
 
     def _read_blender(self):

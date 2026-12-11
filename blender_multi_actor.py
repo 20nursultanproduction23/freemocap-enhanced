@@ -101,18 +101,11 @@ print("SCENE", out, "frames", end)
 def find_blender(user_path):
     if user_path:
         return user_path
-    try:
-        from freemocap.core_processes.export_data.blender_stuff.get_best_guess_of_blender_path import \
-            get_best_guess_of_blender_path
-        p = get_best_guess_of_blender_path()
-        if p:
-            return p
-    except Exception:
-        pass
-    for p in STEAM:
-        if os.path.isfile(p):
-            return p
-    sys.exit("Не нашёл blender.exe — укажите --blender путь")
+    import blender_path
+    p = blender_path.find()
+    if p:
+        return p
+    sys.exit("Не нашёл blender.exe — укажите --blender путь (или кнопкой в панели «Актёры»)")
 
 
 def main():

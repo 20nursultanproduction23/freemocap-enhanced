@@ -48,6 +48,7 @@ The Panoptic data is not included. Download it from CMU under their own terms (n
 - **Camera sync check.** Estimates sub-frame offsets between cameras from motion. Frame timestamps or a flash are used when available.
 - **Coverage planner** (`coverage_check.py`): from the calibration, shows where on the floor each actor is seen by enough cameras.
 - **Live skeleton** while recording, inside FreeMoCap. Detection runs in a separate process, so the GUI does not freeze.
+- **Dark cameras fixed:** if FreeMoCap’s fixed exposure gives an almost black picture (common with laptop webcams), auto exposure is switched on when the camera connects.
 
 ### Cleanup
 - Bone lengths kept constant per actor (FK, with medians from reliable frames only).
@@ -104,9 +105,66 @@ The Panoptic data is not included. Download it from CMU under their own terms (n
    ```
 
    Pick one ONNX runtime: `onnxruntime-directml` (any GPU on Windows), `onnxruntime-gpu` (NVIDIA) or `onnxruntime` (CPU).
-3. Blender is needed for the Blender/Unity export. It is found automatically. To point to it, set `BLENDER` or pass `--blender path`.
+3. Install [Blender](https://www.blender.org) (free). It is needed for the Blender and Unity export and the hero preview. It is found automatically; if not, the app asks you to point to `blender.exe` once and remembers it (or set `BLENDER`).
+4. For the face, also install [Face Capture](https://github.com/20nursultanproduction23/face_capture) anywhere. The add-on finds its recordings by itself after you start Face Capture once.
 
-## Use
+## How to use
+
+The same guide opens in the app: the **How to use** button in the FreeMoCap welcome window and in the Actors panel (English and Russian).
+
+### 1. Setup (once per camera layout)
+- **Cameras:** at least 2, better 3–4, around the stage at chest to head height, so every actor is seen by at least two cameras. **Check camera placement** in the Actors panel shows on a floor plan where actors are seen well and where the blind spots are.
+- **Calibration:** the normal FreeMoCap calibration with the pattern board. Re-calibrate after moving any camera.
+- **Light:** even, no dark corners. If a camera gives an almost black picture, the add-on switches it to auto exposure by itself.
+
+### 2. Recording
+1. New session → choose how many actors are in the frame.
+2. A live skeleton is drawn over the cameras, with a red warning when someone is not seen.
+3. Optional:
+   - chest badges (ArUco 40–43), so "Actor 1" is always the same person;
+   - markers on weapons and props (**Prop markers**);
+   - sound (**Record audio**), with one clap at the start;
+   - face: [Face Capture](https://github.com/20nursultanproduction23/face_capture) on the same computer. Start its recording **before** FreeMoCap and stop it **after**.
+4. Record the take as usual.
+
+### 3. Processing (automatic)
+After FreeMoCap finishes, the take goes to the **Actors** tab and processing starts by itself. You can also pick a recording folder and press **Process**.
+
+The add-on then, by itself:
+- finds people on every frame of every camera (133 points per person) and builds each actor in 3D;
+- keeps identities through crossings, entries and exits;
+- lines the cameras up in time;
+- cleans the motion: bones, feet, fingers, contacts;
+- finds props and hits;
+- attaches the face by time (Face Capture tells the add-on where it saves, so its folder can be anywhere; `<take>/face` and `FACE_CAPTURE_RECORDINGS` also work), or moves the lips from the voice;
+- plans the cutscene camera.
+
+The panel then reports, per actor, how long they were seen, how well the cameras agree, and any gaps or jumps.
+
+### 4. Review and fix
+**Preview and fix** shows 3D next to the camera videos. Here you can:
+- swap mixed-up actors;
+- trim the take;
+- cut game clips;
+- preview the motion on your hero;
+- check the face strip.
+
+Edits are re-applied without re-detecting.
+
+### 5. Export
+- **Build in Blender:** `all_actors.blend`.
+- **Export for Unity:** Humanoid FBX per actor, props, hits, shots, face.
+- **In Unity:**
+  1. Copy `unity/MocapTools` into Assets once, and the take export too.
+  2. Open **Tools → Мокап → Собрать кат-сцену** (Build cutscene) and pick a hero per actor.
+
+### Troubleshooting
+- **An actor disappears:** fewer than two cameras see them.
+- **Actors got mixed up:** fix it in Preview and fix, or use chest badges.
+- **A camera hangs on "Connecting…":** it gives no picture. For a phone through Camo, open Camo on the phone and Camo Studio on the PC first.
+- **Error details:** in the Log at the bottom of the Actors panel.
+
+## Running
 
 - `run_freemocap_enhanced.bat` (or `python run_freemocap_enhanced.py`) starts FreeMoCap with the actor panel.
 - `process_actors.bat` (or `python actor_panel.py [recording]`) opens only the panel for an existing recording.

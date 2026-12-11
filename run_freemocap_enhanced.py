@@ -19,7 +19,13 @@ from PySide6.QtCore import QObject, Signal, QTimer
 
 # ── Path setup ──────────────────────────────────────────────────────────
 ENHANCED_DIR = os.path.dirname(os.path.abspath(__file__))
+ENHANCED_VERSION = "v4.0"   # версия мода: окно приветствия и заголовок
 sys.path.insert(0, ENHANCED_DIR)
+
+# Тёмные камеры: включить авто-выдержку, если выдержка FreeMoCap даёт чёрный кадр. Вне main() — камеры живут
+# в дочерних процессах, а они на Windows заново выполняют этот файл.
+import camera_exposure  # noqa: E402
+camera_exposure.install()
 
 logger = logging.getLogger(__name__)
 
@@ -310,6 +316,11 @@ def _make_dialog_class(locale):
 
         def _switch_lang(self, lang):
             self._locale.set_language(lang)
+            try:
+                import mocap_help as _mh
+                _mh.set_lang(lang)
+            except Exception:
+                pass
             self._refresh_text()
             cur = self._locale.language
             for btn, l in [(self._lang_ru, "ru"), (self._lang_en, "en")]:
@@ -374,7 +385,8 @@ def _patched_handle_start_new_session(self):
         sys.path.insert(0, ENHANCED_DIR)
 
     try:
-        locale = _InlineLocaleManager("ru")
+        import mocap_help as _mh
+        locale = _InlineLocaleManager(_mh.get_lang())
         DialogClass = _make_dialog_class(locale)
         SettingsDialog = _make_settings_dialog_class()
 
@@ -665,76 +677,78 @@ def main():
 
         _welcome_strings = {
             "en": {
-                "title": "FreeMoCap Enhanced v3.2",
-                "subtitle": "Post-processing improvements for markerless motion capture",
-                "sec_pipe": "Pipeline v3.2 Improvements",
-                "pipe": [
-                    "Jitter filter (OneEuro + Butterworth) — smooth motion, no lag",
-                    "Bone length enforcement (FK-BFS) — eliminates 'breathing bones'",
-                    "Foot sliding detection and correction",
-                    "Floor plane alignment (RANSAC + PCA)",
-                    "Self-occlusion detection via cross-camera consistency",
-                    "Hand/face network stitching artifact reduction",
-                    "NaN gap interpolation for brief tracking drops",
-                    "Left/right confusion correction",
-                    "Real-time logging and export to CSV",
-                ],
-                "sec_multi": "Multi-Person Tracking (BETA)",
-                "multi": [
-                    "RTMDet + RTMPose for 2D detection (133 keypoints)",
-                    "Epipolar geometry + Hungarian cross-view association",
-                    "Temporal tracking with persistent global IDs",
-                    "Per-actor DLT triangulation",
-                    "Physical interaction validation (interpenetration + contact)",
-                    "ArUco marker fallback for identity tracking",
-                    "ArUco marker generator with PNG export",
-                    "102/102 tests passing",
-                ],
-                "sec_gui": "GUI",
-                "gui": [
-                    "Mode selector: Single Actor / Dual Actor",
-                    "Bilingual interface (English / Russian)",
-                    "Custom home screen logo (auto-resize)",
-                    "Dual-actor settings with ArUco preview",
-                    "Stress test: 48/50 rounds passed on real videos (96%)",
+                "title": "FreeMoCap Enhanced " + ENHANCED_VERSION,
+                "subtitle": "2–4 actors in one take → clean skeletons, Blender and Unity, a ready cutscene",
+                "sections": [
+                    ("Capture", [
+                        "2–4 actors at once with ordinary cameras (RTMPose, 133 points per person)",
+                        "Actors keep their identity: crossing, walking in and out of the room",
+                        "Optional chest badges (ArUco 40–43) pin “Actor 1”, “Actor 2”…",
+                        "Live skeleton while recording, and a warning when someone is not seen",
+                        "Camera sync check and a floor coverage planner",
+                    ]),
+                    ("Cleanup", [
+                        "Constant bone lengths, smooth motion without lag",
+                        "Legs and feet: bad ankles rebuilt, feet planted on the floor, no sliding",
+                        "Fingers and wrists joined, contacts between actors kept",
+                        "One shared floor and scene frame for all actors",
+                    ]),
+                    ("Props, fights, face", [
+                        "Weapons and props tracked by ArUco markers, followed by the hand when hidden",
+                        "Hits found automatically: who, whom, with what, where",
+                        "Face from a phone (52 ARKit channels), neutral face, lips from the voice",
+                        "Take audio recorded or attached afterwards",
+                    ]),
+                    ("Review and export", [
+                        "Take viewer: 3D next to the videos, fix swaps, trim, cut game clips",
+                        "Preview on your own character",
+                        "Blender: every actor in one file",
+                        "Unity: Humanoid animations and one button to build a Timeline cutscene with camera shots",
+                    ]),
+                    ("Checked", [
+                        "CMU Panoptic, 4 cameras, 3 people: 98% found, ~7 cm joint error, 0 identity switches",
+                        "About 170 automatic tests",
+                    ]),
                 ],
                 "lang_btn": "RU",
+                "help_btn": "How to use",
             },
             "ru": {
-                "title": "FreeMoCap Enhanced v3.2",
-                "subtitle": "Улучшения пост-обработки для markerless захвата движения",
-                "sec_pipe": "Улучшения пайплайна v3.2",
-                "pipe": [
-                    "Фильтр дрожания (OneEuro + Butterworth) — плавное движение без задержек",
-                    "Уforcement длин костей (FK-BFS) — убирает «дышащие кости»",
-                    "Детекция и коррекция скольжения стоп",
-                    "Выравнивание плоскости пола (RANSAC + PCA)",
-                    "Детекция самоперекрытия через кросс-камерную согласованность",
-                    "Уменьшение артефактов стыковки body/hand/face сетей",
-                    "Интерполяция NaN-пропусков при коротких провалах трекинга",
-                    "Коррекция путаницы лево/право",
-                    "Логирование в реальном времени и экспорт в CSV",
-                ],
-                "sec_multi": "Multi-Person Трекинг (BETA)",
-                "multi": [
-                    "RTMDet + RTMPose для 2D детекции (133 ключевые точки)",
-                    "Эпиполярная геометрия + венгерский алгоритм для ассоциации",
-                    "Временной трекинг с постоянными глобальными ID",
-                    "Триангуляция DLT для каждого актёра",
-                    "Валидация физического взаимодействия (интерпенетрация + контакт)",
-                    "ArUco маркерный fallback для идентификации",
-                    "Генератор ArUco маркеров с экспортом в PNG",
-                    "102/102 тестов пройдено",
-                ],
-                "sec_gui": "Интерфейс",
-                "gui": [
-                    "Выбор режима: Один актёр / Два актёра",
-                    "Двуязычный интерфейс (Русский / Английский)",
-                    "Пользовательский логотип главного экрана (авто-масштаб)",
-                    "Настройки dual-actor с ArUco превью",
-                    "Стресс-тест: 48/50 раундов пройдено на реальных видео (96%)",
+                "title": "FreeMoCap Enhanced " + ENHANCED_VERSION,
+                "subtitle": "2–4 актёра в одном дубле → чистые скелеты, Blender и Unity, готовая кат-сцена",
+                "sections": [
+                    ("Съёмка", [
+                        "2–4 актёра сразу обычными камерами (RTMPose, 133 точки на человека)",
+                        "Актёры не путаются: проходят друг за другом, входят и выходят из комнаты",
+                        "По желанию метки на груди (ArUco 40–43) закрепляют «Актёр 1», «Актёр 2»…",
+                        "Живой скелет во время записи и предупреждение, если кого-то не видно",
+                        "Проверка синхронности камер и план, где на полу актёра видно",
+                    ]),
+                    ("Чистка", [
+                        "Кости одной длины, плавное движение без задержки",
+                        "Ноги и стопы: кривые щиколотки достраиваются, стопы стоят на полу и не скользят",
+                        "Пальцы и запястья состыкованы, касания между актёрами сохраняются",
+                        "Общий пол и общая система координат для всех актёров",
+                    ]),
+                    ("Предметы, бой, лицо", [
+                        "Оружие и предметы по меткам ArUco, если метку не видно — идут за рукой",
+                        "Удары находятся сами: кто, кого, чем и куда",
+                        "Лицо с телефона (52 канала ARKit), спокойное лицо, губы по голосу",
+                        "Звук дубля: записывается вместе или подкладывается потом",
+                    ]),
+                    ("Просмотр и выгрузка", [
+                        "Просмотрщик дубля: 3D рядом с видео, правка путаницы, обрезка, куски для игры",
+                        "Примерка на своего героя",
+                        "Blender: все актёры в одном файле",
+                        "Unity: анимации Humanoid и одна кнопка — кат-сцена на Timeline с планами камеры",
+                    ]),
+                    ("Проверено", [
+                        "CMU Panoptic, 4 камеры, 3 человека: найдено 98%, ошибка суставов ~7 см, 0 путаниц",
+                        "Около 170 автоматических тестов",
+                    ]),
                 ],
                 "lang_btn": "EN",
+                "help_btn": "Как пользоваться",
             },
         }
 
@@ -761,7 +775,8 @@ def main():
                     w.setParent(None)
                     w.deleteLater()
 
-            current_lang = {"lang": "en"}
+            import mocap_help as _mh
+            current_lang = {"lang": _mh.get_lang()}
 
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
@@ -779,42 +794,20 @@ def main():
             subtitle_label.setStyleSheet("font-size: 13px; color: #555; padding-bottom: 10px;")
             cl.addWidget(subtitle_label)
 
-            section_widgets = []
-
-            def _add_section(header_text, items_text):
+            n_sec = len(_welcome_strings["en"]["sections"])
+            sec_widgets = []          # [(заголовок, [строки])] — тексты ставит _refresh
+            for k in range(n_sec):
                 h = _QLabel()
-                h.setText(f"<b>{header_text}</b>")
                 h.setStyleSheet("font-size: 14px; color: #1565c0; padding-top: 10px;")
                 cl.addWidget(h)
-                labels = []
-                for item in items_text:
-                    label = _QLabel(f"  {item}")
-                    label.setWordWrap(True)
-                    label.setStyleSheet("font-size: 12px; color: #333; padding: 1px 0;")
-                    cl.addWidget(label)
-                    labels.append(label)
-                section_widgets.append((h, labels))
-
-            _sec_pipe_header = _QLabel()
-            _sec_pipe_header.setStyleSheet("font-size: 14px; color: #1565c0; padding-top: 10px;")
-            _sec_multi_header = _QLabel()
-            _sec_multi_header.setStyleSheet("font-size: 14px; color: #1565c0; padding-top: 10px;")
-            _sec_gui_header = _QLabel()
-            _sec_gui_header.setStyleSheet("font-size: 14px; color: #1565c0; padding-top: 10px;")
-
-            def _create_labels(count):
-                labels = []
-                for _ in range(count):
+                rows = []
+                for _ in range(max(len(_welcome_strings[lg]["sections"][k][1]) for lg in _welcome_strings)):
                     lbl = _QLabel()
                     lbl.setWordWrap(True)
-                    lbl.setStyleSheet("font-size: 12px; color: #333; padding: 1px 0;")
+                    lbl.setStyleSheet("font-size: 12px; color: #333; padding: 1px 0 1px 8px;")
                     cl.addWidget(lbl)
-                    labels.append(lbl)
-                return labels
-
-            _pipe_labels = _create_labels(9)
-            _multi_labels = _create_labels(8)
-            _gui_labels = _create_labels(5)
+                    rows.append(lbl)
+                sec_widgets.append((h, rows))
 
             cl.addStretch(1)
             scroll.setWidget(container)
@@ -824,19 +817,17 @@ def main():
                 s = _welcome_strings[current_lang["lang"]]
                 title_label.setText(s["title"])
                 subtitle_label.setText(s["subtitle"])
-                _sec_pipe_header.setText(f"<b>{s['sec_pipe']}</b>")
-                _sec_multi_header.setText(f"<b>{s['sec_multi']}</b>")
-                _sec_gui_header.setText(f"<b>{s['sec_gui']}</b>")
-                for lbl, txt in zip(_pipe_labels, s["pipe"]):
-                    lbl.setText(f"  {txt}")
-                for lbl, txt in zip(_multi_labels, s["multi"]):
-                    lbl.setText(f"  {txt}")
-                for lbl, txt in zip(_gui_labels, s["gui"]):
-                    lbl.setText(f"  {txt}")
+                for (h, rows), (head, items) in zip(sec_widgets, s["sections"]):
+                    h.setText(f"<b>{head}</b>")
+                    for k, lbl in enumerate(rows):
+                        lbl.setText("•  " + items[k] if k < len(items) else "")
+                        lbl.setVisible(k < len(items))
                 lang_btn.setText(s["lang_btn"])
+                help_btn.setText(s["help_btn"])
 
             def _toggle_lang():
                 current_lang["lang"] = "ru" if current_lang["lang"] == "en" else "en"
+                _mh.set_lang(current_lang["lang"])
                 _refresh()
 
             lang_btn = QPushButton()
@@ -844,7 +835,19 @@ def main():
             lang_btn.setStyleSheet("font-size: 13px; font-weight: bold; padding: 4px 8px; background-color: #e3f2fd; border: 1px solid #1565c0; border-radius: 4px;")
             lang_btn.clicked.connect(_toggle_lang)
 
+            help_btn = QPushButton()
+            help_btn.setStyleSheet("font-size: 13px; font-weight: bold; padding: 6px 16px; color: white; "
+                                   "background-color: #1565c0; border: none; border-radius: 4px;")
+
+            def _open_help():
+                def _sync(code):            # язык сменили в инструкции — приветствие следом
+                    current_lang["lang"] = code
+                    _refresh()
+                _mh.show_help(dlg, current_lang["lang"], on_lang=_sync)
+            help_btn.clicked.connect(_open_help)
+
             btn_bar = QHBoxLayout()
+            btn_bar.addWidget(help_btn)
             btn_bar.addStretch(1)
             btn_bar.addWidget(lang_btn)
             layout.addLayout(btn_bar)
@@ -853,7 +856,7 @@ def main():
             dlg.exec()
 
         # ── Patch window title to show Enhanced version ────────────────
-        main_window.setWindowTitle("FreeMoCap Enhanced v3.2  \U0001f480 \U00002728")
+        main_window.setWindowTitle(f"FreeMoCap Enhanced {ENHANCED_VERSION}  \U0001f480 \U00002728")
 
         # 1. Original FreeMoCap welcome dialog (force show)
         main_window._gui_state.show_welcome_screen = True

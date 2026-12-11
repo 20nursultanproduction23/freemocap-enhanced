@@ -14,19 +14,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 HERO_DIR = os.path.join(HERE, "heroes")
 def _blender():
-    p = os.environ.get("BLENDER")
-    if p and os.path.isfile(p):
-        return p
-    try:
-        from freemocap.core_processes.export_data.blender_stuff.get_best_guess_of_blender_path import \
-            get_best_guess_of_blender_path
-        p = get_best_guess_of_blender_path()
-        if p:
-            return p
-    except Exception:
-        pass
-    import shutil
-    return shutil.which("blender") or r"C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe"
+    import blender_path
+    return blender_path.find() or "blender"
 
 
 BLENDER = _blender()

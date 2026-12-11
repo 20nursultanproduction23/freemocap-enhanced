@@ -6,7 +6,8 @@ face_capture пишет сессию: blendshapes.csv (52 выражения ARK
 поэтому лицо ложится на кадры дубля без хлопка — по времени. Если камеры дубля пересинхронизированы
 (sync_sample.npy) или дубль обрезан — это учитывается.
 
-Где ищутся сессии: папка записи/face, потом папки из переменной FACE_CAPTURE_RECORDINGS (через ;).
+Где ищутся сессии: папка записи/face, потом папки из переменной FACE_CAPTURE_RECORDINGS (через ;),
+а если её нет — face_capture/output/recordings рядом с папкой мода.
 Результат: actor_i/output_data/face_blendshapes.npy (F,52) 0..1, NaN — лица не было; имена — FACE_NAMES.
 """
 import csv
@@ -17,6 +18,30 @@ import os
 import numpy as np
 
 FACE_ROOTS = [p for p in os.environ.get("FACE_CAPTURE_RECORDINGS", "").split(";") if p]
+
+
+def _face_roots():
+    """Папки записей программы лица: переменная FACE_CAPTURE_RECORDINGS; папка, которую программа лица
+    сама записала в ~/.face_capture/recordings_dir.txt при запуске (где бы она ни лежала); соседние папки
+    face_capture / face-capture рядом с модом."""
+    roots = list(FACE_ROOTS)
+    try:
+        with open(os.path.join(os.path.expanduser("~"), ".face_capture", "recordings_dir.txt"), encoding="utf-8") as fh:
+            roots.append(fh.read().strip())
+    except OSError:
+        pass
+    up = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        for d in sorted(os.listdir(up)):
+            if "face" in d.lower() and "capture" in d.lower():
+                roots.append(os.path.join(up, d, "output", "recordings"))
+    except OSError:
+        pass
+    out = []
+    for r in roots:
+        if r and os.path.isdir(r) and os.path.normcase(os.path.abspath(r)) not in [os.path.normcase(os.path.abspath(x)) for x in out]:
+            out.append(r)
+    return out
 FACE_NAMES = [
     "eyeBlinkLeft", "eyeLookDownLeft", "eyeLookInLeft", "eyeLookOutLeft", "eyeLookUpLeft", "eyeSquintLeft",
     "eyeWideLeft", "eyeBlinkRight", "eyeLookDownRight", "eyeLookInRight", "eyeLookOutRight", "eyeLookUpRight",
@@ -128,7 +153,7 @@ def subtract_neutral(v, n):
 
 
 def find_sessions(rec):
-    roots = [os.path.join(rec, "face")] + FACE_ROOTS
+    roots = [os.path.join(rec, "face")] + _face_roots()
     out = []
     for r in roots:
         for d in sorted(glob.glob(os.path.join(r, "*"))):
