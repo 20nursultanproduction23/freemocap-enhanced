@@ -1,56 +1,6 @@
 __pycache__/
 *.pyc
-*.pyo
-*.egg-info/
-dist/
-build/
-.eggs/
-*.egg
-
-# Generated markers (use tools/generate_actor_markers.py to create)
-markers/
-
-# Debug images
-debug_frame_*.png
-
-# Error logs
-_last_error.txt
-
-# Test output files (keep test scripts, not results)
-test_results*.json
-baseline_metrics_*.json
-pipeline_v3_2_real_data_report.json
-results_stress_test_*.json
-
-# Utility/debug scripts (not part of core pipeline)
-debug_rtmpose.py
-debug_rtmpose_v2.py
-run_pipeline_v3_2.py
-check_*.py
-eval_*.py
-generate_synthetic.py
-run_full_eval.py
-run_gui_demo.py
-merge_stress_results.py
-run_two_person_test.py
-run_two_person_test_v2.py
-threshold_sweep.py
-write_section13*.py
-stress_test_download.py
-requirements_full.txt
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# Office temp files
-~$*
-
-# OS
-Thumbs.db
-.DS_Store
-
-# Research repos (read-only reference, not part of pipeline)
-research/
+heroes/
+*.blend
+*.blend1
+recordings/

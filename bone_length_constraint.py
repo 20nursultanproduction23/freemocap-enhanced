@@ -107,8 +107,13 @@ def enforce_rigid_bones_bfs(
     num_passes=1,
     max_correction_fraction=0.30,
     correction_strength=0.2,
+    filled_mask=None,
 ):
     """Enforce rigid bone lengths using forward-kinematics BFS.
+
+    filled_mask: (numFrames, numTrackedPoints) bool — точки, дорисованные заполнением пропусков.
+        Им длину кости ставим всегда (порог max_correction_fraction не действует): линейное
+        заполнение тянет суставы порознь, и кость между ними растягивается.
     
     For each frame:
     1. Start from root joints (hips, shoulders) — use original positions
@@ -166,6 +171,12 @@ def enforce_rigid_bones_bfs(
             if valid[root]:
                 queue.append(root)
                 visited.add(root)
+        # плечо/бедро не найдено — всё равно выравниваем ниже: локоть/колено становятся корнем
+        for parent_root, sub_root in (("left_shoulder", "left_elbow"), ("right_shoulder", "right_elbow"),
+                                      ("left_hip", "left_knee"), ("right_hip", "right_knee")):
+            if not valid[parent_root] and valid[sub_root]:
+                queue.append(sub_root)
+                visited.add(sub_root)
         
         while queue:
             parent_name = queue.popleft()
@@ -195,7 +206,8 @@ def enforce_rigid_bones_bfs(
                     continue
                 
                 relative_error = abs(current_len - target_len) / target_len
-                if relative_error > max_correction_fraction:
+                synthetic = filled_mask is not None and filled_mask[frame_idx, BODY_IDX[child_name]]
+                if relative_error > max_correction_fraction and not synthetic:
                     skipped_count += 1
                     queue.append(child_name)
                     continue

@@ -1,82 +1,62 @@
 {
     "app_title": "FreeMoCap",
     "language_label": "EN",
-
     "mode_selector_title": "Capture Mode",
     "mode_selector_subtitle": "Choose how many actors to record in this session",
-
     "single_actor_tile": "Single Actor",
     "single_actor_badge": "",
-    "single_actor_desc": "Stable, tested. Recommended for most scenes.",
+    "single_actor_desc": "One person. Regular FreeMoCap recording.",
     "single_actor_info": "",
-
-    "dual_actor_tile": "Two Actors",
+    "dual_actor_tile": "Several actors",
     "dual_actor_badge": "BETA",
-    "dual_actor_desc": "Experimental. Requires manual setup and careful result review.",
+    "dual_actor_desc": "2–4 people in the shot. Each gets their own skeleton after recording. Needs 3+ cameras covering the whole stage.",
     "dual_actor_info": "Two-actor mode uses cross-camera person association which is new and less tested. Accuracy depends on camera placement, lighting contrast between actors, and minimal occlusion. Results should be reviewed in the diagnostics screen before export.",
-
-    "btn_start": "Start Recording",
-    "btn_back": "Back",
-
+    "btn_start": "Next",
+    "btn_back": "Cancel",
     "single_actor_settings_title": "Single Actor Settings",
     "single_actor_settings_desc": "Standard recording with one person. All settings inherited from FreeMoCap defaults.",
-
-    "dual_actor_settings_title": "Two Actors Settings",
-
+    "dual_actor_settings_title": "Multi-actor Settings",
     "actor_count_label": "Number of actors",
     "actor_count_2": "2",
     "actor_count_3": "3",
-    "actor_count_soon": "Coming soon",
-
+    "actor_count_soon": "soon",
     "contact_expected_label": "Physical contact expected between actors",
     "contact_expected_desc": "Enables Interaction Validator. Recommends separate pickup for critical contact moments.",
     "contact_expected_warning": "When actors make physical contact, cross-camera association may produce identity swaps. Consider recording critical contact scenes separately.",
-
     "advanced_settings_show": "Show advanced settings",
     "advanced_settings_hide": "Hide advanced settings",
-
     "association_threshold_label": "Association confidence threshold",
     "association_threshold_stricter": "Stricter",
     "association_threshold_looser": "Looser",
     "association_threshold_desc": "How strictly cameras must agree on person identity. Stricter = fewer false matches but may drop uncertain frames.",
-
     "tracking_threshold_label": "Identity tracking speed threshold",
     "tracking_threshold_stricter": "Stricter",
     "tracking_threshold_looser": "Looser",
     "tracking_threshold_desc": "How fast an identity can change between frames. Stricter = smoother tracks but may fail during fast motion.",
-
     "shared_floor_label": "Shared floor plane for both actors",
     "shared_floor_desc": "Assumes both actors stand on the same ground plane. Enable for typical indoor scenes.",
-
     "aruco_fallback_label": "Use ArUco markers to distinguish actors",
     "aruco_fallback_desc": "Print ArUco markers and attach to each actor's clothing. When enabled, markers override geometric identity tracking during physical contact scenes.",
     "aruco_generate_btn": "Generate Markers",
     "aruco_download_btn": "Download PNGs",
     "aruco_print_btn": "Print",
     "aruco_download_saved": "Saved to Downloads folder",
-
     "btn_restore_defaults": "Restore defaults",
-
-    "btn_continue": "Continue to Recording",
-    "btn_record": "Start Recording",
-
+    "btn_continue": "Next: cameras",
+    "btn_record": "Next: cameras",
     "live_feedback_title": "Recording in Progress",
     "btn_stop_recording": "Stop Recording",
     "recording_indicator": "Recording...",
     "frame_counter": "Frame {frame}",
-
     "actor_label": "Actor {id}",
     "actor_label_short": "Act {id}",
     "matching_confidence_label": "Cross-camera matching confidence",
     "confidence_high": "High",
     "confidence_medium": "Medium",
     "confidence_low": "Low",
-
     "identity_swap_warning": "Identity swap detected! Actor IDs may have switched between frames.",
     "swap_warning_detail": "This usually happens when actors cross paths or are briefly occluded. Check the diagnostics screen after recording.",
-
     "diagnostics_title": "Recording Diagnostics",
-
     "metric_confident_frames": "Confident frames",
     "metric_low_confidence_frames": "Low confidence",
     "metric_identity_swaps": "Identity swaps",
@@ -87,42 +67,37 @@
     "quality_good": "Good",
     "quality_fair": "Fair",
     "quality_poor": "Poor",
-
     "problems_title": "Problem Timestamps",
     "problems_empty": "No problems detected. Data looks clean.",
     "problem_identity_swap": "Identity swap between Actor {a1} and Actor {a2}",
     "problem_low_confidence": "Low confidence association",
     "problem_tracking_gap": "Tracking gap — actor not detected for {n} frames",
-
-    "btn_export": "Looks good \u2192 Export",
-    "btn_fix_issues": "Issues found \u2192 What can I do",
+    "btn_export": "Looks good → Export",
+    "btn_fix_issues": "Issues found → What can I do",
     "btn_reprocess": "Reprocess with different settings",
     "btn_back_to_feedback": "Back to Recording",
     "btn_close": "Close",
-
     "fix_title": "How to improve your data",
-    "fix_identity_swap": "Identity swaps happen when actors cross paths or are occluded from multiple cameras. To reduce swaps:\n\u2022 Increase the tracking speed threshold (stricter)\n\u2022 Place cameras at different angles around the scene\n\u2022 Ensure good lighting contrast between actors",
-    "fix_low_confidence": "Low confidence frames occur when cameras disagree about person identity. To improve:\n\u2022 Increase the association confidence threshold (stricter)\n\u2022 Reduce occlusion by adjusting camera positions\n\u2022 Ensure all cameras can see both actors",
-    "fix_tracking_gap": "Tracking gaps happen when an actor is not detected by enough cameras. To fix:\n\u2022 Ensure the actor is visible in at least 3 cameras\n\u2022 Avoid wearing colors similar to the background\n\u2022 Increase lighting in the capture area",
-    "fix_general": "General tips:\n\u2022 Re-record with different thresholds using 'Reprocess'\n\u2022 For critical scenes, consider recording single-actor passes\n\u2022 Check camera calibration before recording",
-
+    "fix_identity_swap": "Identity swaps happen when actors cross paths or are occluded from multiple cameras. To reduce swaps:\n• Increase the tracking speed threshold (stricter)\n• Place cameras at different angles around the scene\n• Ensure good lighting contrast between actors",
+    "fix_low_confidence": "Low confidence frames occur when cameras disagree about person identity. To improve:\n• Increase the association confidence threshold (stricter)\n• Reduce occlusion by adjusting camera positions\n• Ensure all cameras can see both actors",
+    "fix_tracking_gap": "Tracking gaps happen when an actor is not detected by enough cameras. To fix:\n• Ensure the actor is visible in at least 3 cameras\n• Avoid wearing colors similar to the background\n• Increase lighting in the capture area",
+    "fix_general": "General tips:\n• Re-record with different thresholds using 'Reprocess'\n• For critical scenes, consider recording single-actor passes\n• Check camera calibration before recording",
     "tooltip_export": "Export the processed data to your chosen format",
     "tooltip_fix_issues": "View suggestions for improving data quality",
     "tooltip_reprocess": "Go back and adjust thresholds, then reprocess without re-recording",
     "tooltip_back_to_feedback": "Return to the recording screen",
-
     "review_mode_title": "Recording Review",
     "review_mode_subtitle": "Drag the slider to review recorded frames with bounding boxes",
     "review_frame_of": "Frame {frame} of {total}",
     "review_prev": "< Prev",
     "review_next": "Next >",
     "review_no_data": "No recorded data available yet. Complete a recording to review frames.",
-
     "export_success_title": "Export Complete",
     "export_success_desc": "Data exported to:\n{path}",
     "export_error": "Export failed: {error}",
     "export_saving": "Saving...",
     "processing_data": "Processing recording data...",
     "data_loaded": "Data loaded successfully",
-    "data_load_error": "Failed to load recording data: {error}"
+    "data_load_error": "Failed to load recording data: {error}",
+    "btn_start_recording": "Next: cameras"
 }

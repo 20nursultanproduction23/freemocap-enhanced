@@ -1,0 +1,16 @@
+{
+    "name": "MocapTools.Editor",
+    "rootNamespace": "",
+    "references": ["Unity.Timeline", "Unity.Timeline.Editor", "MocapTools.Runtime"],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        { "name": "com.unity.timeline", "expression": "1.0.0", "define": "MOCAP_TIMELINE" }
+    ],
+    "noEngineReferences": false
+}

@@ -1,0 +1,12 @@
+# FreeMoCap itself (brings PySide6, skellycam, skellytracker, the Blender add-on, numpy, scipy, opencv)
+freemocap==1.8.2
+# whole-body 2D detection (133 points per person)
+rtmlib>=0.0.15
+# pick ONE runtime: onnxruntime-directml (any GPU on Windows), onnxruntime-gpu (NVIDIA CUDA) or onnxruntime (CPU)
+onnxruntime-directml>=1.17
+# ArUco badges and prop markers
+opencv-contrib-python>=4.8
+matplotlib>=3.7
+toml>=0.10
+OneEuroFilter>=0.3
+pytest>=7

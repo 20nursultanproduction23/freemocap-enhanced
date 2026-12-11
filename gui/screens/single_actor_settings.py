@@ -53,7 +53,7 @@ class SingleActorSettings(QWidget):
         top_row.setSpacing(12)
 
         self._back_btn = QPushButton()
-        self._back_btn.setFixedSize(36, 28)
+        self._back_btn.setMinimumSize(90, 32)
         self._back_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._back_btn.setStyleSheet(f"""
             QPushButton {{

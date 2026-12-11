@@ -96,9 +96,12 @@ def _make_dialog_class(locale):
             self.setMinimumSize(700, 450)
             self.setModal(True)
             self._selected = None
+            self.actor_count = 2
             self._locale = locale
             self._setup_ui()
             self._refresh_text()
+            self._select_mode("single")       # выбор по умолчанию: кнопка «Далее» сразу активна
+            self._switch_lang(self._locale.language)
 
         def _setup_ui(self):
             from PySide6.QtGui import QPalette, QColor
@@ -200,15 +203,12 @@ def _make_dialog_class(locale):
 
         def _build_tile(self, mode_id, show_badge=False):
             tile = QFrame()
+            tile.setObjectName("Tile")
             tile.setCursor(Qt.CursorShape.PointingHandCursor)
             tile.setMinimumHeight(160)
             tile.setStyleSheet("""
-                QFrame {
-                    background-color: #3a3a3a;
-                    border: 2px solid #555555;
-                    border-radius: 10px;
-                }
-                QFrame:hover { border-color: #1a73e8; }
+                QFrame#Tile { background-color: #3a3a3a; border: 2px solid #555555; border-radius: 10px; }
+                QFrame#Tile:hover { border-color: #1a73e8; }
             """)
             inner = QVBoxLayout(tile)
             inner.setContentsMargins(16, 12, 16, 12)
@@ -240,9 +240,27 @@ def _make_dialog_class(locale):
             inner.addWidget(desc)
             setattr(self, f"_tile_desc_{mode_id}", desc)
             inner.addStretch()
+            if mode_id == "dual":
+                row = QHBoxLayout()
+                row.setSpacing(6)
+                self._count_btns = {}
+                for n in (2, 3, 4):
+                    bt = QPushButton(str(n))
+                    bt.setFixedSize(44, 34)
+                    bt.setCursor(Qt.CursorShape.PointingHandCursor)
+                    bt.clicked.connect(lambda checked=False, k=n: self._set_count(k))
+                    row.addWidget(bt)
+                    self._count_btns[n] = bt
+                self._count_hint = QLabel()
+                self._count_hint.setStyleSheet("background: transparent; color: #cccccc; font-size: 12px;")
+                row.addWidget(self._count_hint)
+                row.addStretch()
+                inner.addLayout(row)
 
             tile._mode_id = mode_id
             tile.mousePressEvent = lambda e, m=mode_id: self._select_mode(m)
+            # двойной щелчок по карточке — сразу дальше
+            tile.mouseDoubleClickEvent = lambda e, m=mode_id: (self._select_mode(m), self._on_ok())
             setattr(self, f"_tile_{mode_id}", tile)
             return tile
 
@@ -254,17 +272,37 @@ def _make_dialog_class(locale):
                 desc_lbl = getattr(self, f"_tile_desc_{mid}")
                 if mid == mode_id:
                     tile.setStyleSheet("""
-                        QFrame { background-color: #1a73e8; border: 2px solid #1a73e8; border-radius: 10px; }
+                        QFrame#Tile { background-color: #1a73e8; border: 2px solid #1a73e8; border-radius: 10px; }
                     """)
                     title_lbl.setStyleSheet("background-color: #1a73e8; color: #ffffff;")
                     desc_lbl.setStyleSheet("color: #ffffff; background-color: #1a73e8; font-size: 12px;")
                 else:
                     tile.setStyleSheet("""
-                        QFrame { background-color: #3a3a3a; border: 2px solid #555555; border-radius: 10px; }
-                        QFrame:hover { border-color: #1a73e8; }
+                        QFrame#Tile { background-color: #3a3a3a; border: 2px solid #555555; border-radius: 10px; }
+                        QFrame#Tile:hover { border-color: #1a73e8; }
                     """)
                     title_lbl.setStyleSheet("background-color: #3a3a3a; color: #ffffff;")
                     desc_lbl.setStyleSheet("color: #aaaaaa; background-color: #3a3a3a; font-size: 12px;")
+            self._style_count()
+            if hasattr(self, "_count_hint"):
+                self._count_hint.setText("актёров в кадре" if self._locale.language == "ru" else "actors in the shot")
+
+        def _set_count(self, n):
+            self.actor_count = n
+            self._select_mode("dual")
+
+        def _style_count(self):
+            dual = self._selected == "dual"
+            for n, bt in getattr(self, "_count_btns", {}).items():
+                on = n == getattr(self, "actor_count", 2)
+                if on and dual:
+                    st = "background:#ffffff; color:#1a73e8; border:none; border-radius:6px; font-size:15px; font-weight:bold;"
+                elif dual:
+                    st = "background:transparent; color:#ffffff; border:1px solid #ffffff; border-radius:6px; font-size:15px;"
+                else:
+                    st = ("background:#3a3a3a; color:#ffffff; border:1px solid #888888; border-radius:6px; font-size:15px; font-weight:bold;"
+                          if on else "background:#3a3a3a; color:#999999; border:1px solid #555555; border-radius:6px; font-size:15px;")
+                bt.setStyleSheet(st)
 
         def _on_ok(self):
             actor_mode_state.mode = self._selected or "single"
@@ -350,8 +388,9 @@ def _patched_handle_start_new_session(self):
 
         logger.info(f"Actor mode selected: {actor_mode_state.mode}")
 
-        # Step 2: Show settings screen for the selected mode
-        while True:
+        # Step 2: отдельное окно настроек больше не показываем — число актёров выбрано в карточке
+        actor_mode_state.settings = {"actor_count": getattr(dialog, "actor_count", 2)}
+        while False:
             try:
                 import importlib.util
                 import types
@@ -435,406 +474,48 @@ def _patched_handle_start_new_session(self):
                     logger.info("User cancelled mode selection (on second pass)")
                     return
 
-        # Step 3: Load Screen 4 (LiveFeedback) and Screen 5 (Diagnostics)
-        screen4 = None
-        screen5 = None
+        # Step 3: панель «Обработка актёров» (вместо прежних экранов 4–5 с выдуманными цифрами).
+        # Запись больше не уводит с камер; после обработки FreeMoCap запись сама уходит в панель.
         try:
-            import importlib.util
-            import types as _types_mod
-            _screens_dir = os.path.join(ENHANCED_DIR, "gui", "screens")
-            _i18n_dir = os.path.join(ENHANCED_DIR, "gui", "i18n")
-            _gui_dir = os.path.join(ENHANCED_DIR, "gui")
+            if ENHANCED_DIR not in sys.path:
+                sys.path.insert(0, ENHANCED_DIR)
+            import actor_panel as _ap
+            panel = getattr(self, "_enhanced_actor_panel", None)
+            if panel is None:
+                panel = _ap.ActorPanel(lang=getattr(locale, "language", "ru") or "ru")
+                self._enhanced_actor_panel = panel
+                self._central_tab_widget.addTab(panel, "Актёры" if (getattr(locale, "language", "ru") or "ru") == "ru" else "Actors")
 
-            _saved_modules2 = {}
-            for _key in list(sys.modules.keys()):
-                if _key == "gui" or _key.startswith("gui."):
-                    _saved_modules2[_key] = sys.modules.pop(_key)
-
-            _gui_pkg2 = _types_mod.ModuleType("gui")
-            _gui_pkg2.__path__ = [_gui_dir]
-            _gui_pkg2.__package__ = "gui"
-            sys.modules["gui"] = _gui_pkg2
-
-            _gui_i18n2 = _types_mod.ModuleType("gui.i18n")
-            _gui_i18n2.__path__ = [_i18n_dir]
-            _gui_i18n2.__package__ = "gui.i18n"
-            sys.modules["gui.i18n"] = _gui_i18n2
-
-            _lm_spec2 = importlib.util.spec_from_file_location(
-                "gui.i18n.locale_manager",
-                os.path.join(_i18n_dir, "locale_manager.py"),
-            )
-            _lm_mod2 = importlib.util.module_from_spec(_lm_spec2)
-            sys.modules["gui.i18n.locale_manager"] = _lm_mod2
-            _lm_spec2.loader.exec_module(_lm_mod2)
-
-            _spec4 = importlib.util.spec_from_file_location(
-                "live_feedback_widget",
-                os.path.join(_screens_dir, "live_feedback_widget.py"),
-            )
-            _mod4 = importlib.util.module_from_spec(_spec4)
-            _spec4.loader.exec_module(_mod4)
-            screen4 = _mod4.LiveFeedbackWidget(locale=locale)
-
-            _spec5 = importlib.util.spec_from_file_location(
-                "diagnostics_widget",
-                os.path.join(_screens_dir, "diagnostics_widget.py"),
-            )
-            _mod5 = importlib.util.module_from_spec(_spec5)
-            _spec5.loader.exec_module(_mod5)
-            screen5 = _mod5.DiagnosticsWidget(locale=locale)
-            logger.info("Screen 4 (LiveFeedback) and Screen 5 (Diagnostics) loaded")
-        except Exception as e:
-            logger.error(f"Failed to load Screen 4/5: {e}", exc_info=True)
-            import traceback
-            traceback.print_exc()
-        finally:
-            for _key in list(sys.modules.keys()):
-                if _key == "gui" or _key.startswith("gui."):
-                    if _key in _saved_modules2:
-                        sys.modules[_key] = _saved_modules2[_key]
-                    elif _key not in ("gui.screens",):
-                        sys.modules.pop(_key, None)
-
-        # Step 4: Add Screen 4 & 5 as tabs + recording monitor + data pipeline
-        if screen4 and screen5:
-            self._central_tab_widget.addTab(screen4, "Live Feedback")
-            self._central_tab_widget.addTab(screen5, "Diagnostics")
-            self._enhanced_screen4 = screen4
-            self._enhanced_screen5 = screen5
-            self._enhanced_frame_count = 0
-            self._enhanced_was_recording = False
-            self._enhanced_recording_path = None
-
-            from PySide6.QtCore import QTimer as _QTimer
-
-            self._enhanced_recording_monitor = _QTimer()
-            self._enhanced_frame_timer = None
-
-            # ── Load real data from recording output ─────────────────
-            def _load_recording_data():
-                """Load 2D/3D data after processing and update screens."""
-                try:
-                    import importlib.util as _iu
-                    import types as _t
-                    _screens_dir = os.path.join(ENHANCED_DIR, "gui", "screens")
-                    _i18n_dir = os.path.join(ENHANCED_DIR, "gui", "i18n")
-                    _gui_dir = os.path.join(ENHANCED_DIR, "gui")
-
-                    _sm = {}
-                    for _k in list(sys.modules.keys()):
-                        if _k == "gui" or _k.startswith("gui."):
-                            _sm[_k] = sys.modules.pop(_k)
-
-                    _gp = _t.ModuleType("gui")
-                    _gp.__path__ = [_gui_dir]
-                    _gp.__package__ = "gui"
-                    sys.modules["gui"] = _gp
-                    _gi = _t.ModuleType("gui.i18n")
-                    _gi.__path__ = [_i18n_dir]
-                    _gi.__package__ = "gui.i18n"
-                    sys.modules["gui.i18n"] = _gi
-                    _lm_spec = _iu.spec_from_file_location(
-                        "gui.i18n.locale_manager",
-                        os.path.join(_i18n_dir, "locale_manager.py"),
-                    )
-                    _lm_mod = _iu.module_from_spec(_lm_spec)
-                    sys.modules["gui.i18n.locale_manager"] = _lm_mod
-                    _lm_spec.loader.exec_module(_lm_mod)
-
-                    _dl_spec = _iu.spec_from_file_location(
-                        "data_loader",
-                        os.path.join(_screens_dir, "data_loader.py"),
-                    )
-                    _dl_mod = _iu.module_from_spec(_dl_spec)
-                    _dl_spec.loader.exec_module(_dl_mod)
-                except Exception as e:
-                    logger.error(f"Enhanced: failed to import data_loader: {e}")
-                    return
-                finally:
-                    for _k in list(sys.modules.keys()):
-                        if _k == "gui" or _k.startswith("gui."):
-                            if _k in _sm:
-                                sys.modules[_k] = _sm[_k]
-                            elif _k not in ("gui.screens",):
-                                sys.modules.pop(_k, None)
-
-                recording_path = self._enhanced_recording_path
-                if not recording_path or not os.path.isdir(recording_path):
-                    logger.warning(f"Enhanced: no valid recording path: {recording_path}")
-                    return
-
-                try:
-                    data_3d = _dl_mod.load_3d_data(recording_path)
-                    data_2d = _dl_mod.load_2d_data(recording_path)
-                    reproj = _dl_mod.load_reprojection_error(recording_path)
-
-                    if data_3d is not None and data_3d.shape[0] > 0:
-                        metrics = _dl_mod.compute_quality_metrics(data_3d, reproj)
-                        issues = _dl_mod.detect_tracking_issues(data_3d, reproj)
-                        screen5.set_metrics(
-                            confident=metrics["confident_frames"],
-                            low_confidence=metrics["low_confidence_frames"],
-                            identity_swaps=sum(1 for i in issues if i.get("type") == "identity_swap"),
-                            total=metrics["total_frames"],
-                        )
-                        screen5.set_problems(issues)
-                        logger.info(
-                            f"Enhanced: loaded real metrics — "
-                            f"{metrics['confident_frames']}/{metrics['total_frames']} confident, "
-                            f"{metrics['tracking_gaps']} gaps, {len(issues)} issues"
-                        )
-
-                    if data_2d is not None and data_2d.shape[1] > 0:
-                        screen4.set_review_mode(True)
-                        screen4.load_review_data(data_2d)
-                        logger.info(f"Enhanced: loaded 2D review data — shape={data_2d.shape}")
-                    else:
-                        logger.info("Enhanced: no 2D data for review mode")
-
-                except Exception as e:
-                    logger.error(f"Enhanced: failed to load recording data: {e}", exc_info=True)
-
-            # ── Recording monitor ────────────────────────────────────
-            def _enhanced_monitor_recording():
-                try:
-                    is_recording = self._skellycam_widget.is_recording
-                except Exception:
-                    is_recording = False
-
-                if is_recording and not self._enhanced_was_recording:
-                    self._enhanced_frame_count = 0
-                    screen4.set_frame_count(0)
-                    screen4.set_review_mode(False)
-                    self._central_tab_widget.setCurrentWidget(screen4)
-                    self._enhanced_frame_timer = _QTimer()
-                    def _tick():
-                        self._enhanced_frame_count += 1
-                        screen4.set_frame_count(self._enhanced_frame_count)
-                    self._enhanced_frame_timer.timeout.connect(_tick)
-                    self._enhanced_frame_timer.start(100)
-                    logger.info("Enhanced: recording started -> Screen 4")
-
-                elif not is_recording and self._enhanced_was_recording:
-                    if self._enhanced_frame_timer:
-                        self._enhanced_frame_timer.stop()
-                        self._enhanced_frame_timer = None
-                    # Show diagnostics with placeholder metrics immediately
-                    total = self._enhanced_frame_count
-                    screen5.set_metrics(
-                        confident=max(0, total - 5),
-                        low_confidence=min(5, total),
-                        identity_swaps=0,
-                        total=total,
-                    )
-                    self._central_tab_widget.setCurrentWidget(screen5)
-                    logger.info(f"Enhanced: recording stopped ({total} frames) -> Screen 5 (placeholder)")
-
-                self._enhanced_was_recording = is_recording
-
-            self._enhanced_recording_monitor.timeout.connect(_enhanced_monitor_recording)
-            self._enhanced_recording_monitor.start(200)
-
-            # ── Stop recording ───────────────────────────────────────
-            def _enhanced_on_stop():
-                try:
-                    if self._skellycam_widget.is_recording:
-                        slot = self._skellycam_widget.controller_slot_dictionary.get("stop_recording")
-                        if slot:
-                            slot()
-                            logger.info("Enhanced: stop_recording called via controller_slot_dictionary")
-                        else:
-                            logger.warning("Enhanced: stop_recording slot not found")
-                except Exception as e:
-                    logger.error(f"Enhanced: stop failed: {e}")
-            screen4.stop_clicked.connect(_enhanced_on_stop)
-
-            # ── Export to CSV ────────────────────────────────────────
-            def _enhanced_on_export():
-                try:
-                    from PySide6.QtWidgets import QFileDialog as _QFD
-                    recording_path = self._enhanced_recording_path
-                    if not recording_path:
-                        logger.warning("Enhanced: no recording path for export")
-                        return
-
-                    save_path, _ = _QFD.getSaveFileName(
-                        self,
-                        "Export 3D Skeleton Data",
-                        os.path.join(recording_path, "export_3d_skeleton.csv"),
-                        "CSV Files (*.csv);;All Files (*)",
-                    )
-                    if not save_path:
-                        return
-
-                    import importlib.util as _iu
-                    import types as _t
-                    _screens_dir = os.path.join(ENHANCED_DIR, "gui", "screens")
-                    _i18n_dir = os.path.join(ENHANCED_DIR, "gui", "i18n")
-                    _gui_dir = os.path.join(ENHANCED_DIR, "gui")
-                    _sm = {}
-                    for _k in list(sys.modules.keys()):
-                        if _k == "gui" or _k.startswith("gui."):
-                            _sm[_k] = sys.modules.pop(_k)
-                    _gp = _t.ModuleType("gui")
-                    _gp.__path__ = [_gui_dir]
-                    _gp.__package__ = "gui"
-                    sys.modules["gui"] = _gp
-                    _gi = _t.ModuleType("gui.i18n")
-                    _gi.__path__ = [_i18n_dir]
-                    _gi.__package__ = "gui.i18n"
-                    sys.modules["gui.i18n"] = _gi
-                    _lm_spec = _iu.spec_from_file_location(
-                        "gui.i18n.locale_manager",
-                        os.path.join(_i18n_dir, "locale_manager.py"),
-                    )
-                    _lm_mod = _iu.module_from_spec(_lm_spec)
-                    sys.modules["gui.i18n.locale_manager"] = _lm_mod
-                    _lm_spec.loader.exec_module(_lm_mod)
-                    _dl_spec = _iu.spec_from_file_location(
-                        "data_loader",
-                        os.path.join(_screens_dir, "data_loader.py"),
-                    )
-                    _dl_mod = _iu.module_from_spec(_dl_spec)
-                    _dl_spec.loader.exec_module(_dl_mod)
+                def _enhanced_on_processing_finished():
                     try:
-                        result_path = _dl_mod.export_to_csv(recording_path, save_path)
-                        logger.info(f"Enhanced: exported to {result_path}")
-                        from PySide6.QtWidgets import QMessageBox as _QMB
-                        _QMB.information(self, "Export Complete", f"Data exported to:\n{result_path}")
+                        rec_info = self._active_recording_info_widget.get_active_recording_info()
+                        path = str(rec_info.path) if rec_info is not None and hasattr(rec_info, "path") else None
                     except Exception as e:
-                        logger.error(f"Enhanced: export failed: {e}")
-                        from PySide6.QtWidgets import QMessageBox as _QMB
-                        _QMB.warning(self, "Export Error", f"Export failed: {e}")
-                    finally:
-                        for _k in list(sys.modules.keys()):
-                            if _k == "gui" or _k.startswith("gui."):
-                                if _k in _sm:
-                                    sys.modules[_k] = _sm[_k]
-                                elif _k not in ("gui.screens",):
-                                    sys.modules.pop(_k, None)
-                except Exception as e:
-                    logger.error(f"Enhanced: export dialog failed: {e}", exc_info=True)
-            screen5.export_clicked.connect(_enhanced_on_export)
-
-            def _enhanced_on_reprocess():
-                self._central_tab_widget.setCurrentWidget(screen4)
-                self._enhanced_frame_count = 0
-                screen4.set_frame_count(0)
-                screen4.set_review_mode(False)
-                screen4.hide_identity_swap()
-                screen4.set_confidence("medium")
-            screen5.reprocess_clicked.connect(_enhanced_on_reprocess)
-
-            def _enhanced_on_back():
-                self._central_tab_widget.setCurrentWidget(screen4)
-            screen5.back_to_feedback_clicked.connect(_enhanced_on_back)
-
-            def _enhanced_on_fix():
-                self._central_tab_widget.setCurrentWidget(screen5)
-                screen5._pages.setCurrentIndex(1)
-            screen5.fix_issues_clicked.connect(_enhanced_on_fix)
-
-            # ── Review frame slider → update bboxes ──────────────────
-            def _on_review_frame_changed(frame_idx):
-                try:
-                    import importlib.util as _iu
-                    import types as _t
-                    _screens_dir = os.path.join(ENHANCED_DIR, "gui", "screens")
-                    _i18n_dir = os.path.join(ENHANCED_DIR, "gui", "i18n")
-                    _gui_dir = os.path.join(ENHANCED_DIR, "gui")
-                    _sm = {}
-                    for _k in list(sys.modules.keys()):
-                        if _k == "gui" or _k.startswith("gui."):
-                            _sm[_k] = sys.modules.pop(_k)
-                    _gp = _t.ModuleType("gui")
-                    _gp.__path__ = [_gui_dir]
-                    _gp.__package__ = "gui"
-                    sys.modules["gui"] = _gp
-                    _gi = _t.ModuleType("gui.i18n")
-                    _gi.__path__ = [_i18n_dir]
-                    _gi.__package__ = "gui.i18n"
-                    sys.modules["gui.i18n"] = _gi
-                    _lm_spec = _iu.spec_from_file_location(
-                        "gui.i18n.locale_manager",
-                        os.path.join(_i18n_dir, "locale_manager.py"),
-                    )
-                    _lm_mod = _iu.module_from_spec(_lm_spec)
-                    sys.modules["gui.i18n.locale_manager"] = _lm_mod
-                    _lm_spec.loader.exec_module(_lm_mod)
-                    _dl_spec = _iu.spec_from_file_location(
-                        "data_loader",
-                        os.path.join(_screens_dir, "data_loader.py"),
-                    )
-                    _dl_mod = _iu.module_from_spec(_dl_spec)
-                    _dl_spec.loader.exec_module(_dl_mod)
-
-                    data_2d = screen4._review_2d_data
-                    if data_2d is None:
+                        logger.error(f"Enhanced: failed to get recording path: {e}")
+                        path = None
+                    if not path:
                         return
-                    bboxes = _dl_mod.extract_bboxes_for_frame(data_2d, frame_idx, scale_x=1.0, scale_y=1.0)
-                    cam0_bboxes = {k: v for k, v in bboxes.items() if k == 0}
-                    cam1_bboxes = {k: v for k, v in bboxes.items() if k == 1}
-                    screen4.set_review_bboxes_for_frame(frame_idx, cam0_bboxes, cam1_bboxes)
-                except Exception as e:
-                    logger.error(f"Enhanced: review frame update failed: {e}")
-                finally:
-                    for _k in list(sys.modules.keys()):
-                        if _k == "gui" or _k.startswith("gui."):
-                            if _k in _sm:
-                                sys.modules[_k] = _sm[_k]
-                            elif _k not in ("gui.screens",):
-                                sys.modules.pop(_k, None)
+                    multi = actor_mode_state.mode != "single"
+                    n = int(actor_mode_state.settings.get("actor_count", 2)) if multi else 1
+                    panel.set_recording(path, autostart=multi, actors=n)
+                    if multi:
+                        self._central_tab_widget.setCurrentWidget(panel)
+                    logger.info(f"Enhanced: recording {path} -> actor panel (autostart={multi}, actors={n})")
 
-            screen4.review_frame_changed.connect(_on_review_frame_changed)
-
-            # ── Connect real camera frames from skellycam to Screen 4 ──
-            self._enhanced_cam_slot_map = {}
-            self._enhanced_cam_slot_counter = 0
-
-            def _enhanced_on_camera_connected():
+                # живой скелет поверх камер: сразу видно, если кого-то не видно
                 try:
-                    worker = self._skellycam_widget._cam_group_frame_worker
-                    def _on_new_image(camera_id, q_image, diagnostics):
-                        if camera_id not in self._enhanced_cam_slot_map:
-                            slot = self._enhanced_cam_slot_counter % 2
-                            self._enhanced_cam_slot_map[camera_id] = slot
-                            self._enhanced_cam_slot_counter += 1
-                        slot = self._enhanced_cam_slot_map[camera_id]
-                        screen4.set_camera_frame(slot, q_image)
-                    worker.new_image_signal.connect(_on_new_image)
-                    logger.info(f"Enhanced: connected camera frame signal (worker={worker})")
+                    import live_skeleton as _ls
+                    _ls.install(lambda: int(actor_mode_state.settings.get("actor_count", 2))
+                                if actor_mode_state.mode != "single" else 1)
                 except Exception as e:
-                    logger.error(f"Enhanced: failed to connect camera frames: {e}")
-
-            try:
-                self._skellycam_widget.cameras_connected_signal.connect(_enhanced_on_camera_connected)
-            except Exception as e:
-                logger.error(f"Enhanced: failed to connect cameras_connected_signal: {e}")
-
-            # ── Connect processing_finished_signal for real data ──────
-            def _enhanced_on_processing_finished():
+                    logger.error(f"Enhanced: live skeleton failed: {e}")
                 try:
-                    rec_info = self._active_recording_info_widget.get_active_recording_info()
-                    if rec_info is not None and hasattr(rec_info, "path"):
-                        self._enhanced_recording_path = str(rec_info.path)
-                        logger.info(f"Enhanced: processing finished, recording path = {self._enhanced_recording_path}")
-                    else:
-                        logger.warning("Enhanced: processing finished but no recording path found")
+                    self._process_motion_capture_data_panel.processing_finished_signal.connect(
+                        _enhanced_on_processing_finished)
                 except Exception as e:
-                    logger.error(f"Enhanced: failed to get recording path: {e}")
-
-                _load_recording_data()
-
-            try:
-                self._process_motion_capture_data_panel.processing_finished_signal.connect(
-                    _enhanced_on_processing_finished
-                )
-                logger.info("Enhanced: connected processing_finished_signal")
-            except Exception as e:
-                logger.error(f"Enhanced: failed to connect processing_finished_signal: {e}")
-
-            logger.info("Enhanced: tabs + recording monitor + camera frames + data pipeline installed")
+                    logger.error(f"Enhanced: failed to connect processing_finished_signal: {e}")
+        except Exception as e:
+            logger.error(f"Enhanced: actor panel failed: {e}", exc_info=True)
 
         # Step 5: Proceed to cameras tab
         self._central_tab_widget.set_welcome_tab_enabled(True)

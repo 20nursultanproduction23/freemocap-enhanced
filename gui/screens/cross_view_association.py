@@ -394,9 +394,12 @@ def evaluate_separated_vs_crossing(results: List[AssociationResult],
 
 
 if __name__ == '__main__':
-    calib_path = r'D:\crossview_data\Campus_Seq1\Campus_Seq1\calibration.json'
-    ann_2d_path = r'D:\crossview_data\Campus_Seq1\Campus_Seq1\annotation_2d.json'
-    gt_3d_path = r'D:\crossview_data\Campus_Seq1\Campus_Seq1\annotation_3d.json'
+    import os
+    import sys as _sys
+    _d = _sys.argv[1] if len(_sys.argv) > 1 else "Campus_Seq1"
+    calib_path = os.path.join(_d, 'calibration.json')
+    ann_2d_path = os.path.join(_d, 'annotation_2d.json')
+    gt_3d_path = os.path.join(_d, 'annotation_3d.json')
     
     # Test Camera0 + Camera1
     result = run_crossview_association(('Camera0', 'Camera1'), calib_path, ann_2d_path)

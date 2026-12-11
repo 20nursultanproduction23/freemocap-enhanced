@@ -1,191 +1,149 @@
-# FreeMoCap Enhanced v3.2
+# FreeMoCap Enhanced: multi-actor capture for game cutscenes
 
-Post-processing improvements and multi-person tracking for [FreeMoCap](https://freemocap.org/) — open-source markerless motion capture.
+An add-on for [FreeMoCap](https://freemocap.org/) 1.8.x. It records **2–4 actors at once** with ordinary cameras and turns the take into finished cutscene material: one clean skeleton per actor, Blender and Unity exports, weapons and props, hit markers, a camera plan, and facial animation from a phone.
 
-> **Status: BETA / Early Development**
-> See [Honest Status](#honest-status) below.
+FreeMoCap stays as it is. The add-on starts it with an extra panel and works on its standard recording folders: `synchronized_videos/` and `*_camera_calibration.toml`.
 
----
-
-## What This Is
-
-This is an **add-on layer** for FreeMoCap v1.8.x that adds:
-
-### Pipeline v3.2 Improvements
-- **Jitter filter** (OneEuro + Butterworth) — smooth motion without lag
-- **Bone length enforcement** (FK-BFS) — eliminates "breathing bones" artifact
-- **Foot sliding** detection and correction
-- **Floor plane alignment** (RANSAC + PCA)
-- **Self-occlusion detection** via cross-camera consistency
-- **NaN gap interpolation** for brief tracking drops
-- **Left/right confusion** correction
-- **Real-time logging** and export to CSV
-
-### Multi-Person Tracking (BETA)
-- **RTMDet + RTMPose** for 2D detection (133 keypoints per person)
-- **Epipolar geometry + Hungarian algorithm** for cross-view association
-- **Temporal tracking** with persistent global IDs
-- **Per-actor DLT triangulation**
-- **Physical interaction validation** (interpenetration + contact detection)
-- **ArUco marker fallback** for identity tracking during occlusions
-- **ArUco marker generator** with PNG export
-
-### GUI Enhancements
-- **Mode selector**: Single Actor / Dual Actor
-- **Bilingual interface** (English / Russian)
-- **Dual-actor settings** with ArUco marker preview
+> **A note from the author.** Let me be honest: last time I put a raw, half-working version here, and I'm sorry for that. I've rebuilt it since. This time it should work. But I still don't have a multi-camera setup to check it on a real shoot of my own. It was checked on recorded data instead: CMU Panoptic real multi-camera video with its 3D ground truth (numbers below), plus synthetic tests. I would really value your feedback. If you try it on your recordings and something breaks, please open an issue. I'll fix it.
 
 ---
 
-## Honest Status
+## Checked against ground truth
 
-**I'm going to be completely honest with you.**
+Data: **CMU Panoptic Studio**, sequence `170221_haggling_b1`, **4 HD cameras only** (out of 31), 45 s, three people who walk in one after another.
 
-This project was developed and tested primarily using:
-- **Stock videos** downloaded from Mixkit and Pexels (free stock footage)
-- **Synthetic data** generated in code (artificial 2-person scenarios)
-- **Neural network inference** (RTMPose via rtmlib) run on those pre-recorded videos
-- **Unit tests** with mock data and synthetic detections
+The camera calibration was converted to a FreeMoCap toml. The take was processed as an ordinary recording, and the result was compared with Panoptic `hdPose3d` (coco19 joints) frame by frame.
 
-**I do NOT have a working multi-camera setup yet.** My cameras are currently on order and should arrive soon. This means:
+| | all frames | while all three are in the room |
+|---|---|---|
+| people found | 82.6 % | **98.0 %** |
+| detections in the empty room | 0 | — |
+| identity switches | **0** | **0** |
+| mean joint error | 8.0 cm | **6.8 cm** (median 5.8 cm) |
 
-- The **single-person pipeline** (v3.2 improvements) was tested on FreeMoCap's own recorded data and works. These improvements are solid.
-- The **multi-person pipeline** was validated on stock two-person videos and synthetic data. The math checks out, the tests pass (102/102), and the logic is sound — but **I have not tested it end-to-end with real cameras on real people in a real room.**
-- The **GUI** was tested via unit tests (screens open, buttons connect, signals fire) but not through a full recording session with actual hardware.
-- The **ArUco marker system** works in tests — markers generate, detect, and bind to skeletons — but I haven't verified it with a real 3-camera recording of two people wearing markers.
+Every missed person was someone walking in, before the 4 cameras could see them.
 
-### What Might Not Work (Honestly)
+Per joint, while all three are in the room (left / right):
 
-- Camera synchronization quirks with specific camera models
-- Multi-person tracking with fast movements or complex choreography
-- Edge cases in cross-view association (e.g., actors standing very close for extended periods)
-- Real-world lighting conditions that differ from stock videos
-- The GUI might have rough edges in dual-actor mode that tests didn't catch
-- Floor plane estimation might need calibration tuning with real camera setups
+| nose | shoulders | elbows | wrists | hips | knees | ankles |
+|---|---|---|---|---|---|---|
+| 1.8 | 2.6 / 2.9 | 4.0 / 10.0 | 4.6 / 8.9 | 5.5 / 4.3 | 6.4 / 3.0 | 10.5 / 15.6 cm |
 
-### What Happens Next
+The scripts are in `verification/`, so anyone can repeat the check:
+- `panoptic_to_freemocap.py` converts the calibration;
+- `panoptic_compare.py` matches actors to ground-truth people and reports misses, false detections, identity switches and per-joint errors.
 
-**When my cameras arrive (expected soon):**
-
-1. I will set up a real multi-camera capture environment
-2. Record actual two-person sessions
-3. Test the full pipeline end-to-end with real data
-4. Fix whatever breaks (and something probably will)
-5. Post updated versions with verified working configurations
-6. Add real capture data examples and calibration files
-7. Update documentation with actual setup photos and troubleshooting
-
-**I would rather be honest about what works and what doesn't than pretend everything is perfect.** If you try this and something breaks — I'm sorry. Open an issue and I'll do my best to fix it once I have the hardware to reproduce the problem.
+The Panoptic data is not included. Download it from CMU under their own terms (non-commercial research).
 
 ---
 
-## Quick Start
+## What it adds
 
-### Requirements
-- Python 3.11
-- Windows 10/11 (tested), Linux/macOS (untested)
-- NVIDIA GPU (recommended)
-- FreeMoCap v1.8.x
+### Capture
+- **Several actors in one take.** Whole-body 2D detection (RTMPose, 133 points per person, via `rtmlib`), cross-view matching with epipolar geometry and the Hungarian algorithm, per-actor triangulation. Output is in FreeMoCap's own 553-point layout, so every actor gets a normal FreeMoCap `output_data/` folder.
+- **Stable identities.**
+  - Tracks are cut at implausible jumps and at gaps in reliable frames, then stitched back by position and motion.
+  - Optional ArUco chest badges (IDs 40–43) pin "Actor 1", "Actor 2"… for the whole take.
+- **Who is in the room.** Every actor has presence spans. People who walk in or out are not "held" in the last pose. Nothing is reported in an empty room.
+- **Camera sync check.** Estimates sub-frame offsets between cameras from motion. Frame timestamps or a flash are used when available.
+- **Coverage planner** (`coverage_check.py`): from the calibration, shows where on the floor each actor is seen by enough cameras.
+- **Live skeleton** while recording, inside FreeMoCap. Detection runs in a separate process, so the GUI does not freeze.
 
-### Install
+### Cleanup
+- Bone lengths kept constant per actor (FK, with medians from reliable frames only).
+- Jitter filter (OneEuro + Butterworth) and an RTS smoother.
+- Floor detection: one shared scene frame for all actors, Blender and Unity.
+- **Legs.** Detected ankles stuck to the image edge are rejected and rebuilt from the knee with a standing prior. Foot contacts and sliding are fixed. Toes stay on the floor while planted.
+- Fingers: hand shape kept between frames, and the wrists of body and hand are joined.
+- Contacts between actors (hand on shoulder, grabs) are kept instead of being pushed apart.
+- Occlusion, outlier frame and detector drift checks.
 
-```bash
-python -m venv venv
-venv\Scripts\activate        # Windows
-pip install freemocap
-pip install rtmlib onnxruntime opencv-contrib-python pyyaml
-```
+### Props and fights
+- **Props with ArUco markers** (5×5 dictionary, so they never clash with FreeMoCap's 4×4 board). Each prop gets a 6-DoF track and a holder, and it is followed by the hand while the marker is hidden.
+- **Hits:** frame, attacker, victim, weapon or limb, body part, speed → `hits.json`.
 
-### Run
+### Review and edit: the take viewer
+- 3D view of all actors next to the camera videos, with a timeline.
+- Fix identity swaps by hand and trim the take. Edits go to `edits.json` and are re-applied without re-running detection.
+- Cut named clips for the game (idle, walk, attack…), looped or one-shot.
+- Preview on a real character: a rigged FBX hero is fitted to the skeleton in Blender and shown in the viewer.
+- Take audio: recorded with the take or attached afterwards, and lined up to the video.
+- Face strip: the actor's facial channels under the timeline, and a 3D test head.
 
-```bash
-git clone -b multi-actor-support https://github.com/20nursultanproduction23/freemocap-enhanced.git
-cd freemocap-enhanced
-python run_freemocap_enhanced.py
-```
+### Face from a phone
+- Facial capture (52 ARKit blendshapes) from a phone or webcam session is attached to the right actor. Sync uses the shared clock or the take timestamps.
+- A calm 2-second start becomes the neutral face, and its offset is subtracted.
+- Weak channels are rescaled: MediaPipe blink and jaw values often peak at 0.2–0.4 and are brought to the full range.
+- **Lips from the voice** when there is no face video, or to fill gaps. The camera plan knows who is speaking.
 
-### Generate ArUco Markers
+### Export
+- **Blender:** every actor through the FreeMoCap Blender add-on, plus one `all_actors.blend`.
+- **Unity:** Humanoid FBX per actor (Mixamo bone names, T-pose rest), props FBX, `hits.json`, `shots.json`, `clips.json`, `presence.json`, `face_actor_N.json`.
 
-```bash
-python tools/generate_actor_markers.py
-```
-
-### Run Tests
-
-```bash
-set FREEMOCAP_TEST_DATA=D:\path\to\test_data
-python -m pytest test_full_pipeline_integration.py -v
-```
-
-See [INSTALL[ENG].md](INSTALL%5BENG%5D.md) for detailed installation instructions.
+### Unity tools (`unity/MocapTools`)
+- **Importer:** Humanoid set up automatically, no compression, jaw, clips split from `clips.json`.
+- **Tools → Мокап → Собрать кат-сцену** (Build cutscene): one Timeline per take.
+  - Hero tracks; weapons in the hand; audio; "Hit" signals.
+  - Actors are shown only while they are in the room.
+  - A cutscene camera with planned shots: wide, two-shot, over-the-shoulder, close-up on the speaker, push-in on a hit. Shots can be edited in the Inspector.
+- **MocapFace:**
+  - drives ARKit-named blendshapes on any character;
+  - turns separate eye bones;
+  - three blink modes: eyelid bone, squash the eye, or swap the eye picture (for drawn eyes).
+- **MocapBladeGuard:** two weapons in the hands don't pass through each other.
 
 ---
 
-## Documentation
+## Install
 
-| Document | Description |
-|----------|-------------|
-| [INSTALL[ENG].md](INSTALL%5BENG%5D.md) | Installation guide (English) |
-| [INSTALL[RUS].md](INSTALL%5BRUS%5D.md) | Installation guide (Russian) |
-| [SHOOTING_GUIDE_DUAL_ACTOR[ENG].md](SHOOTING_GUIDE_DUAL_ACTOR%5BENG%5D.md) | Two-actor recording guide (English) |
-| [SHOOTING_GUIDE_DUAL_ACTOR[RUS].md](SHOOTING_GUIDE_DUAL_ACTOR%5BRUS%5D.md) | Two-actor recording guide (Russian) |
-| [docs/changelog[ENG].md](docs/changelog%5BENG%5D.md) | Full changelog (English) |
-| [docs/final_test_report[ENG].md](docs/final_test_report%5BENG%5D.md) | Test report: 102/102 tests passing |
-| [docs/technical_report[ENG].docx](docs/technical_report%5BENG%5D.docx) | Technical report (English) |
+1. Install FreeMoCap 1.8.x into a Python 3.11 environment.
+2. In the same environment, install the rest:
 
----
+   ```
+   pip install -r requirements.txt
+   ```
 
-## Project Structure
+   Pick one ONNX runtime: `onnxruntime-directml` (any GPU on Windows), `onnxruntime-gpu` (NVIDIA) or `onnxruntime` (CPU).
+3. Blender is needed for the Blender/Unity export. It is found automatically. To point to it, set `BLENDER` or pass `--blender path`.
+
+## Use
+
+- `run_freemocap_enhanced.bat` (or `python run_freemocap_enhanced.py`) starts FreeMoCap with the actor panel.
+- `process_actors.bat` (or `python actor_panel.py [recording]`) opens only the panel for an existing recording.
+
+Command line:
 
 ```
-freemocap-enhanced/
-├── run_freemocap_enhanced.py          Main launcher
-├── requirements.txt                  Dependencies
-│
-├── multiperson_detector.py           RTMDet + RTMPose detection
-├── cross_view_association.py         Epipolar + Hungarian association
-├── calibration_loader.py             TOML calibration loader
-├── temporal_tracker.py               Temporal tracking + marker override
-├── per_actor_triangulation.py        DLT triangulation per actor
-├── multi_actor_pipeline.py           v3.1 pipeline per actor
-├── physical_interaction_validator.py Interpenetration + contact
-├── marker_fallback.py                ArUco detection + binding
-├── joint_definitions.py              Keypoint definitions
-├── rtmpose_triangulation.py          DLT triangulation
-├── pipeline.py                       Main v3.1 processing pipeline
-├── alternative_tracker.py            Single-person RTMPose tracker
-├── floor_plane.py                    Floor plane estimation
-│
-├── gui/
-│   ├── screens/                      GUI screens (mode selector, settings)
-│   └── i18n/                         Strings EN/RU + locale manager
-│
-├── tools/
-│   ├── generate_actor_markers.py     ArUco marker generator
-│   └── actor_marker_map.yaml         Actor-marker mapping config
-│
-├── docs/                             Changelogs, test reports, technical docs
-│
-├── test_config.py                    Shared test paths config
-├── test_full_pipeline_integration.py Full pipeline integration test
-├── test_*.py                         Unit and integration tests
-│
-├── INSTALL[ENG].md                   Installation guide
-├── INSTALL[RUS].md                   Installation guide (Russian)
-├── SHOOTING_GUIDE_DUAL_ACTOR[ENG].md Two-actor recording guide
-└── SHOOTING_GUIDE_DUAL_ACTOR[RUS].md Two-actor recording guide (Russian)
+python mocap_multi.py <recording> [--actors 3] [--device dml|cuda|cpu]
+python blender_multi_actor.py <recording> [--unity-only]
+python take_viewer.py <recording>
+python coverage_check.py <calibration.toml>
+python props.py --print 0 3          # printable prop markers
 ```
 
----
+Results go to `<recording>/multi_actor/`.
 
-## Credits
+Optional environment variables:
+- `FACE_CAPTURE_RECORDINGS`: folders with face sessions, separated by `;`;
+- `MOCAP_HERO_DIR`: start folder for picking a hero FBX;
+- `FREEMOCAP_TEST_DATA`: test recordings for the data-based tests.
 
-Built on top of [FreeMoCap](https://freemocap.org/) by Jon Matthis and the FreeMoCap community.
+## Tests
 
-Detection: [RTMPose](https://github.com/open-mmlab/mmpose) via [rtmlib](https://github.com/harlanhong/rtmlib).
+```
+pytest tests
+```
 
----
+165 tests run without any data. 4 more run when `FREEMOCAP_TEST_DATA` points to a FreeMoCap test recording.
+
+## Known limits
+
+- Proven on Panoptic with 4 cameras and 3 people. A home studio of webcams has not been measured against ground truth yet.
+- Elbows, wrists and ankles are the weakest joints (9–16 cm on one side in the test above).
+- A person seen by fewer than 2 cameras is not reconstructed.
+- Code comments and most UI text are in Russian. The mode selector inside FreeMoCap has an English version; the rest is to be translated.
+- Windows is the only tested platform.
 
 ## License
 
-This project extends FreeMoCap, which is open-source. Use at your own risk.
+AGPL-3.0, the same as FreeMoCap. See `LICENSE`.

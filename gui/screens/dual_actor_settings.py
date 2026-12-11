@@ -77,6 +77,7 @@ class DualActorSettings(QWidget):
         self._setup_ui()
         self._connect_signals()
         self._refresh_text()
+        self._hide_unused()
 
     # ---- Properties for settings ----
     @property
@@ -103,7 +104,7 @@ class DualActorSettings(QWidget):
         top_row.setSpacing(12)
 
         self._back_btn = QPushButton()
-        self._back_btn.setFixedSize(36, 28)
+        self._back_btn.setMinimumSize(90, 32)
         self._back_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._back_btn.setStyleSheet(f"""
             QPushButton {{
@@ -157,12 +158,18 @@ class DualActorSettings(QWidget):
         self._count_2_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._count_3_btn = QPushButton("3")
         self._count_3_btn.setFixedSize(48, 36)
-        self._count_3_btn.setEnabled(False)
+        self._count_3_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._count_4_btn = QPushButton("4")
+        self._count_4_btn.setFixedSize(48, 36)
+        self._count_4_btn.setCursor(Qt.CursorShape.PointingHandCursor)
 
         self._count_2_btn.clicked.connect(lambda: self._set_actor_count(2))
+        self._count_3_btn.clicked.connect(lambda: self._set_actor_count(3))
+        self._count_4_btn.clicked.connect(lambda: self._set_actor_count(4))
 
         count_row.addWidget(self._count_2_btn)
         count_row.addWidget(self._count_3_btn)
+        count_row.addWidget(self._count_4_btn)
 
         self._soon_label = QLabel()
         self._soon_label.setStyleSheet(f"color: {COLOR_TEXT_DISABLED}; font-size: 11px; background: transparent;")
@@ -220,6 +227,7 @@ class DualActorSettings(QWidget):
         contact_layout.addWidget(self._contact_warning)
 
         content_layout.addWidget(contact_card)
+        self._contact_card = contact_card
 
         # --- ArUco marker fallback toggle ---
         aruco_card = self._build_card()
@@ -357,6 +365,7 @@ class DualActorSettings(QWidget):
 
         aruco_layout.addWidget(self._marker_container)
         content_layout.addWidget(aruco_card)
+        self._aruco_card = aruco_card
 
         # --- Advanced settings toggle ---
         self._advanced_toggle = QPushButton()
@@ -613,6 +622,17 @@ class DualActorSettings(QWidget):
 
         return {"container": container, "image": image_label, "info": info_label}
 
+    def _hide_unused(self):
+        """Контакт, ArUco-маркеры и ручные пороги пока не участвуют в обработке (mocap_multi.py) — прячем."""
+        for name in ("_contact_card", "_aruco_card"):
+            w = getattr(self, name, None)
+            if w is not None:
+                w.setVisible(False)
+        for name in ("_advanced_toggle", "_advanced_container", "_restore_btn", "_soon_label"):
+            w = getattr(self, name, None)
+            if w is not None:
+                w.setVisible(False)
+
     # ---- Signals ----
     def _connect_signals(self):
         self._locale.language_changed.connect(self._refresh_text)
@@ -751,7 +771,7 @@ class DualActorSettings(QWidget):
 
     # ---- UI Updates ----
     def _update_count_style(self):
-        for count, btn in [(2, self._count_2_btn), (3, self._count_3_btn)]:
+        for count, btn in [(2, self._count_2_btn), (3, self._count_3_btn), (4, self._count_4_btn)]:
             if count == self._actor_count:
                 btn.setStyleSheet(f"""
                     QPushButton {{

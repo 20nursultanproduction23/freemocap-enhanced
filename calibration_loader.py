@@ -21,6 +21,7 @@ def load_calibration_toml(toml_path: str) -> dict:
             camera_matrices: list of (3, 3) intrinsic K matrices
             extrinsic_matrices: list of (3, 4) [R|t] matrices
             image_sizes: list of (width, height) tuples
+            distortions: list of (5,) lens distortion coefficients
             names: list of camera name strings
     """
     try:
@@ -34,6 +35,7 @@ def load_calibration_toml(toml_path: str) -> dict:
     camera_matrices = []
     extrinsic_matrices = []
     image_sizes = []
+    distortions = []
     names = []
 
     for key in sorted(data.keys()):
@@ -46,9 +48,11 @@ def load_calibration_toml(toml_path: str) -> dict:
         # Intrinsic matrix K (3x3)
         K = np.array(cam["matrix"], dtype=np.float64)
 
-        # Image size: TOML stores [height, width], we need (width, height)
+        # Image size: FreeMoCap/anipose TOML stores [width, height]
+        # (проверено: у кадра 720x1280 size = [720, 1280], а центр cx = 359.5)
         size_raw = cam["size"]
-        image_sizes.append((int(size_raw[1]), int(size_raw[0])))
+        image_sizes.append((int(size_raw[0]), int(size_raw[1])))
+        distortions.append(np.array(cam.get("distortions", [0, 0, 0, 0, 0]), dtype=np.float64))
 
         # Rotation: Rodrigues vector (3,) -> rotation matrix (3, 3)
         rvec = np.array(cam["rotation"], dtype=np.float64)
@@ -67,5 +71,6 @@ def load_calibration_toml(toml_path: str) -> dict:
         "camera_matrices": camera_matrices,
         "extrinsic_matrices": extrinsic_matrices,
         "image_sizes": image_sizes,
+        "distortions": distortions,
         "names": names,
     }

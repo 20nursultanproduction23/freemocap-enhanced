@@ -244,6 +244,7 @@ def run_full_pipeline(
     print("\n[Stage 3/9] Linear NaN Gap Filling")
     original_nan_mask = np.isnan(data).any(axis=2)
     data = _fill_nan_gaps_linear(data, max_gap=max_gap)
+    filled_mask = original_nan_mask & ~np.isnan(data).any(axis=2)  # дорисованные точки
     t1 = time.time()
     nan_after_gaps = int(np.sum(np.isnan(data)))
     print(f"  NaN after gap fill: {nan_after_gaps} (filled {nan_after_outliers - nan_after_gaps})")
@@ -265,7 +266,7 @@ def run_full_pipeline(
     if enforce_bones:
         t0 = time.time()
         print("\n[Stage 4/9] Rigid Bone Length Enforcement (1st pass — pre-filter)")
-        data = enforce_rigid_bones_bfs(data)
+        data = enforce_rigid_bones_bfs(data, filled_mask=filled_mask)
         t1 = time.time()
         report["stages"]["bone_enforcement_pre"] = {"time_seconds": t1 - t0}
         print(f"  Time: {t1 - t0:.2f}s")
@@ -350,7 +351,8 @@ def run_full_pipeline(
     if enforce_bones:
         t0 = time.time()
         print("\n[Stage 6/9] Rigid Bone Length Enforcement (2nd pass — post-filter, 50% tol)")
-        data = enforce_rigid_bones_bfs(data, max_correction_fraction=0.50)
+        # после сглаживания сбои уже убраны, отклонение даёт сам фильтр у краёв пропусков — правим всё
+        data = enforce_rigid_bones_bfs(data, max_correction_fraction=0.80, filled_mask=filled_mask)
         t1 = time.time()
         report["stages"]["bone_enforcement_post"] = {"time_seconds": t1 - t0}
         print(f"  Time: {t1 - t0:.2f}s")
